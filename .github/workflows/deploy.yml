@@ -1,0 +1,47 @@
+name: 🚀 Live Production Deployment
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+    - name: 🧾 Checkout Repository
+      uses: actions/checkout@v4
+
+    - name: 🛰️ SSH Execute Commands on Server
+      uses: appleboy/ssh-action@master
+      with:
+        host: ${{ secrets.EC2_PUBLIC_IP }}
+        username: ubuntu
+        key: ${{ secrets.EC2_SSH_KEY }}
+        script: |
+          # 1. Clear any conflicting locks and update packages
+          sudo apt-get update -y
+          
+          # 2. Install Node.js, Nginx web server, and PostgreSQL Database engine
+          sudo apt-get install -y nodejs npm nginx postgresql postgresql-contrib
+          
+          # 3. Synchronize repository files down to server environment
+          if [ ! -d "ticket-booking-app" ]; then
+            git clone https://github.com/${{ github.repository }}.git ticket-booking-app
+          fi
+          cd ticket-booking-app && git pull origin main
+          
+          # 4. Bootstrap Database schema configuration
+          sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'YourSecurePassword123';"
+          sudo -u postgres psql -c "CREATE DATABASE ticket_db;" || true
+          sudo -u postgres psql -d ticket_db -c "CREATE TABLE IF NOT EXISTS events (id SERIAL PRIMARY KEY, title VARCHAR(100), total_seats INT, available_seats INT);"
+          sudo -u postgres psql -d ticket_db -c "CREATE TABLE IF NOT EXISTS bookings (id SERIAL PRIMARY KEY, event_id INT, customer_name VARCHAR(100), seats_booked INT, booking_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP);"
+          
+          # Seed row if empty
+          sudo -u postgres psql -d ticket_db -c "INSERT INTO events (id, title, total_seats, available_seats) SELECT 1, 'Tech Fest 2026', 100, 100 WHERE NOT EXISTS (SELECT 1 FROM events WHERE id = 1);"
+
+          # 5. Bring application up using global process runner
+          cd backend
+          npm install
+          sudo npm install -g pm2
+          pm2 restart ticket-backend || pm2 start server.js --name "ticket-backend"
