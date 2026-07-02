@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>⚡ VibeSync Ticket Booking</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #0f172a; color: white; padding: 40px; text-align: center; }
+        .card { background: #1e293b; border: 1px solid #334155; padding: 20px; border-radius: 8px; display: inline-block; width: 300px; }
+        button { background: #10b981; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        input { padding: 8px; width: 80%; margin: 10px 0; border-radius: 4px; border: none; }
+    </style>
+</head>
+<body>
+    <h1>🎟️ Live Concert Ticket Booking</h1>
+    <div class="card">
+        <h3>Tech Fest 2026</h3>
+        <p>Price: $50 | Available: <span id="seats">Loading...</span></p>
+        <input type="text" id="name" placeholder="Your Name">
+        <input type="number" id="qty" placeholder="Quantity" value="1">
+        <button onclick="submitBooking()">Book Now</button>
+    </div>
+
+    <script>
+        // Fetch current available seats from backend on load
+        async function loadSeats() {
+            try {
+                const res = await fetch('/api/seats');
+                const data = await res.json();
+                document.getElementById('seats').innerText = data.available_seats;
+            } catch { document.getElementById('seats').innerText = "Error"; }
+        }
+
+        async function submitBooking() {
+            const name = document.getElementById('name').value;
+            const qty = document.getElementById('qty').value;
+            if(!name) return alert("Please enter your name");
+
+            const res = await fetch('/api/book', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ eventId: 1, customerName: name, seats: parseInt(qty) })
+            });
+            const data = await res.json();
+            alert(data.message || data.error);
+            loadSeats();
+        }
+        loadSeats();
+    </script>
+</body>
+</html>
